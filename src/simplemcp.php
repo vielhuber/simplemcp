@@ -148,6 +148,13 @@ class simplemcp
         $bearerToken = str_starts_with($authHeader, 'Bearer ') ? substr($authHeader, 7) : '';
         $token = $_ENV['MCP_TOKEN'] ?? '';
 
+        if ($token === '') {
+            $this->log('auth', 'Unauthorized request (MCP_TOKEN not configured)');
+            http_response_code(401);
+            echo json_encode($this->buildError(null, -32600, 'Unauthorized'));
+            exit();
+        }
+
         if ($this->auth === 'totp') {
             if (!$this->verifyTotp($token, $bearerToken)) {
                 $this->log('auth', 'Unauthorized request (invalid TOTP)');
