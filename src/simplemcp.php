@@ -346,7 +346,11 @@ class simplemcp
         $methodAttr = !empty($schemaAttrs) ? $schemaAttrs[0]->newInstance() : null;
 
         if ($methodAttr !== null && $methodAttr->definition !== null) {
-            return $methodAttr->definition;
+            $schema = $methodAttr->definition;
+            if (($schema['type'] ?? null) === 'object' && !array_key_exists('additionalProperties', $schema)) {
+                $schema['additionalProperties'] = false;
+            }
+            return $schema;
         }
 
         $paramDocs = $this->parseDocParams($method->getDocComment() ?: '');
@@ -376,7 +380,7 @@ class simplemcp
             }
         }
 
-        $schema = ['type' => 'object', 'properties' => (object) $properties];
+        $schema = ['type' => 'object', 'properties' => (object) $properties, 'additionalProperties' => false];
         if (!empty($required)) {
             $schema['required'] = $required;
         }
@@ -494,6 +498,16 @@ class simplemcp
             try {
                 $instance = $this->instanceMap[$tool['_class']];
                 $refMethod = new \ReflectionMethod($instance, $tool['_method']);
+                if (($tool['inputSchema']['additionalProperties'] ?? false) === false) {
+                    $allowedArguments = array_keys((array) ($tool['inputSchema']['properties'] ?? []));
+                    $unknownArguments = array_diff(array_keys($arguments), $allowedArguments);
+                    if ($unknownArguments !== []) {
+                        throw new \InvalidArgumentException(
+                            'Unknown argument' . (count($unknownArguments) === 1 ? '' : 's') . ': ' .
+                                implode(', ', $unknownArguments)
+                        );
+                    }
+                }
                 $result = $refMethod->invokeArgs($instance, $this->resolveArgs($refMethod, $arguments));
                 $text = is_string($result)
                     ? $result

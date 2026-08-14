@@ -117,7 +117,7 @@ class MyTools
 }
 ```
 
-> **note:** throw `\RuntimeException` (or any `\Throwable`) to signal errors. simplemcp catches these automatically and returns them as a structured mcp error response with `isError: true` and the exception message as `text`. this is the recommended pattern for invalid input or missing resources — do not return `null` or `false`.
+> **note:** throw `\RuntimeException` (or any `\Throwable`) to signal errors. simplemcp catches these automatically and returns them as a structured mcp error response with `isError: true` and the exception message as `text`. this is the recommended pattern for invalid input or missing resources — do not return `null` or `false`. generated object schemas reject unknown tool arguments by default. set `additionalProperties: true` explicitly on a method-level `#[Schema]` only for backwards compatibility when unknown fields may be ignored.
 
 ## mcp server
 
