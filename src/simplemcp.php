@@ -498,8 +498,9 @@ class simplemcp
             try {
                 $instance = $this->instanceMap[$tool['_class']];
                 $refMethod = new \ReflectionMethod($instance, $tool['_method']);
+                $properties = (array) ($tool['inputSchema']['properties'] ?? []);
                 if (($tool['inputSchema']['additionalProperties'] ?? false) === false) {
-                    $allowedArguments = array_keys((array) ($tool['inputSchema']['properties'] ?? []));
+                    $allowedArguments = array_keys($properties);
                     $unknownArguments = array_diff(array_keys($arguments), $allowedArguments);
                     if ($unknownArguments !== []) {
                         throw new \InvalidArgumentException(
@@ -508,7 +509,7 @@ class simplemcp
                         );
                     }
                 }
-                $result = $refMethod->invokeArgs($instance, $this->resolveArgs($refMethod, $arguments));
+                $result = $refMethod->invokeArgs($instance, $this->resolveArgs($refMethod, $arguments, $properties));
                 $text = is_string($result)
                     ? $result
                     : json_encode($result, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
@@ -527,24 +528,21 @@ class simplemcp
         return $this->buildError($id, -32601, "Tool not found: {$toolName}");
     }
 
-    private function resolveArgs(\ReflectionMethod $method, array $arguments): array
+    private function resolveArgs(\ReflectionMethod $method, array $arguments, array $properties): array
     {
         $args = [];
         foreach ($method->getParameters() as $param) {
             $name = $param->getName();
             if (array_key_exists($name, $arguments)) {
                 $value = $arguments[$name];
-                // LLMs frequently supply "" instead of omitting an optional
-                // string arg. For nullable string params that's almost never
-                // the caller's intent — treat "" as "not provided" and fall
-                // back to the default (or null) so downstream `!== null`
-                // checks behave as expected.
+                // keep legacy LLM blank handling unless an empty string is explicitly allowed
                 $value__type = $param->getType();
                 if (
                     $value === '' &&
                     $value__type instanceof \ReflectionNamedType &&
                     $value__type->getName() === 'string' &&
-                    $value__type->allowsNull()
+                    $value__type->allowsNull() &&
+                    ($properties[$name]['minLength'] ?? null) !== 0
                 ) {
                     $args[] = $param->isDefaultValueAvailable() ? $param->getDefaultValue() : null;
                 } else {
