@@ -139,6 +139,8 @@ class MyTools
 
 **stdio mode** (local, via php cli, no auth needed)
 
+the server handles requests until stdin closes, with no session timeout to configure.
+
 ```json
 {
     "mcpServers": {
